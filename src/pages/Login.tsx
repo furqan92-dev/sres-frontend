@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import './Login.css';
 import houseImg from '../assets/house.png';
@@ -11,6 +11,7 @@ import Alert from '@mui/material/Alert';
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -40,6 +41,7 @@ const Login = () => {
 
     setIsLoading(true);
     try {
+      /*
       let token = "";
       if (executeRecaptcha) {
         token = await executeRecaptcha("login");
@@ -59,6 +61,7 @@ const Login = () => {
         setIsLoading(false);
         return;
       }
+      */
 
       const response = await fetch('http://localhost:8000/api/v1/auth/login', {
         method: 'POST',
@@ -81,7 +84,7 @@ const Login = () => {
 
         // Redirect after a short delay to show success toast
         setTimeout(() => {
-          navigate('/home');
+          navigate('/home', { replace: true });
         }, 1200);
       } else {
         setToastSeverity('error');

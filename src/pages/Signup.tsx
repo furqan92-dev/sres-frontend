@@ -62,13 +62,13 @@ const Signup = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
+      const data = await resp.json();
       if (resp.ok) {
         setToastSeverity('success');
-        setToastMessage('OTP code sent to your email!');
+        setToastMessage(data.message || 'OTP code sent to your email!');
         setShowToast(true);
         setShowOtpModal(true);
       } else {
-        const data = await resp.json();
         console.log('Verification Server Response:', data); // Debugging
         setToastSeverity('error');
         setToastMessage(data.message || 'Email verification failed. User might already exist.');
@@ -100,19 +100,20 @@ const Signup = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp: code }),
       });
+      const data = await resp.json();
       if (resp.ok) {
         setIsEmailVerified(true);
         setShowOtpModal(false);
         setToastSeverity('success');
-        setToastMessage('Email verified successfully!');
+        setToastMessage(data.message || 'Email verified successfully!');
         setShowToast(true);
       } else {
-        const data = await resp.json();
         setToastSeverity('error');
         setToastMessage(data.message || 'Invalid OTP code');
         setShowToast(true);
       }
     } catch (e) {
+      console.error('OTP verification error:', e);
       setToastSeverity('error');
       setToastMessage('OTP verification error');
       setShowToast(true);
@@ -125,6 +126,7 @@ const Signup = () => {
     if (!isBasicFormValid) return;
     setIsSigningUp(true);
     try {
+      /*
       let token = "";
       if (executeRecaptcha) {
         token = await executeRecaptcha("signup");
@@ -144,6 +146,7 @@ const Signup = () => {
         setIsSigningUp(false);
         return;
       }
+      */
 
       const resp = await fetch('http://localhost:8000/api/v1/auth/sign-up', {
         method: 'POST',

@@ -38,6 +38,7 @@ const Checkout = () => {
   const [expiry, setExpiry] = useState('');
   const [cvv, setCvv] = useState('');
   const [error, setError] = useState('');
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || '{}'));
 
   // Toast
   const [showToast, setShowToast] = useState(false);
@@ -86,24 +87,25 @@ const Checkout = () => {
       return;
     }
 
+    const currentToken = localStorage.getItem('token');
+    if (!currentToken) {
+      setToastSeverity('error');
+      setToastMessage('You need to login before subscribing.');
+      setShowToast(true);
+      setTimeout(() => navigate('/login'), 800);
+      return;
+    }
+
     setIsProcessing(true);
 
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setError('Please login first');
-        setIsProcessing(false);
-        navigate('/login');
-        return;
-      }
-
       console.log('Sending subscription request for:', plan.name);
 
       const response = await fetch('http://localhost:8000/api/v1/payment/create-subscription', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${currentToken}`
         },
         body: JSON.stringify({
           planName: plan.name,
@@ -122,9 +124,27 @@ const Checkout = () => {
         setToastSeverity('success');
         setToastMessage(`Success! You have subscribed to the ${plan.name} plan.`);
         setShowToast(true);
+        // Refresh user from server so credits/plan update immediately in UI
+        try {
+          const token = localStorage.getItem('token');
+          if (token) {
+            const meRes = await fetch('http://localhost:8000/api/v1/auth/me', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (meRes.ok) {
+              const meData = await meRes.json();
+              if (meData.success && meData.user) {
+                localStorage.setItem('user', JSON.stringify(meData.user));
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Failed to refresh user after subscription:', err);
+        }
+
         setTimeout(() => {
           navigate('/home?payment=success');
-        }, 1500);
+        }, 1200);
       } else {
         setToastSeverity('error');
         setToastMessage(data.message || 'Subscription failed');

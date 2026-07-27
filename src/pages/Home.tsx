@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Coins, Share2, X, Send, Users, Bell, Check } from 'lucide-react';
+import { Plus, Search, Coins, Share2, X, Send, Users, Bell, Check, Sparkles } from 'lucide-react';
 import './Home.css';
 import sresLogo from '../assets/SRES-logo.png';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import { AiChatbot } from '../components/AiChatbot';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -25,10 +26,13 @@ const Home = () => {
   const fetchUser = async () => {
     try {
       const token = localStorage.getItem('token');
-      if (!token) {
-        navigate('/login');
-        return;
-      }
+      // ── Auth check commented out ──
+      // if (!token) {
+      //   navigate('/login');
+      //   return;
+      // }
+
+      if (!token) return; // skip fetch silently if no token
 
       const response = await fetch('http://localhost:8000/api/v1/auth/me', {
         headers: {
@@ -51,13 +55,20 @@ const Home = () => {
   };
 
 
+  const [featuredAds, setFeaturedAds] = useState<any[]>([]);
+
   useEffect(() => {
     fetchUser();
-    const intervalUser = setInterval(fetchUser, 30000);
-    return () => {
-      clearInterval(intervalUser);
-    };
-  }, [navigate]);
+    fetch('http://localhost:8000/api/v1/properties')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.properties) {
+          const featured = data.properties.filter((p: any) => p.isFeatured || p.boostScore >= 20);
+          setFeaturedAds(featured.length > 0 ? featured : data.properties.slice(0, 3));
+        }
+      })
+      .catch(console.error);
+  }, []);
 
 
 
@@ -231,6 +242,8 @@ const Home = () => {
             </div>
           </div>
           <div className="nav-item-group">
+            <span className="pricing-link" onClick={() => navigate('/properties')}>Properties</span>
+            <span className="pricing-link" onClick={() => navigate('/ai-estimator')}>AI Estimator</span>
             <span className="pricing-link" onClick={() => navigate('/pricing')}>Pricing</span>
           </div>
           <span className="user-email">{user.email}</span>
@@ -244,14 +257,37 @@ const Home = () => {
           <p className="hero-subtitle">
             Manage your properties, connect with buyers, and track market trends all in one intuitive platform.
           </p>
+
+          <div className="home-ai-search-container">
+            <div className="home-ai-search-box">
+              <Sparkles size={20} className="ai-search-icon" />
+              <input 
+                type="text" 
+                placeholder="Ask AI: 'Find a 3-bed house in DHA under 5 Crore'" 
+                className="home-ai-search-input"
+              />
+              <button className="home-ai-search-btn" onClick={() => navigate('/properties')}>
+                <Search size={16} /> Search
+              </button>
+            </div>
+            <div className="home-ai-search-tags">
+              <span>Try:</span>
+              <button onClick={() => navigate('/properties')}>"Villas in Bahria Town"</button>
+              <button onClick={() => navigate('/properties')}>"Apartments for Rent"</button>
+            </div>
+          </div>
+
           <div className="hero-buttons">
-            <button className="primary-btn">
+            <button className="primary-btn" onClick={() => navigate('/properties')}>
               <Search size={20} />
-              Explore Properties
+              Explore All
             </button>
-            <button className="secondary-btn">
+            <button className="secondary-btn" onClick={() => navigate('/add-property')}>
               <Plus size={20} />
               Add Property
+            </button>
+            <button className="ai-btn" onClick={() => navigate('/ai-estimator')}>
+              <Sparkles size={20} /> AI Estimator
             </button>
           </div>
         </div>
@@ -271,6 +307,40 @@ const Home = () => {
           </div>
         </div>
       </main>
+
+      {/* ── FEATURED SPONSORED ADS SECTION ── */}
+      {featuredAds.length > 0 && (
+        <section className="home-featured-ads-section">
+          <div className="home-ads-header">
+            <div>
+              <span className="home-ads-badge">📢 SPONSORED ADVERTISEMENTS</span>
+              <h2>Featured Premium Properties</h2>
+            </div>
+            <button className="home-view-all-btn" onClick={() => navigate('/properties')}>
+              View All Listings →
+            </button>
+          </div>
+
+          <div className="home-ads-grid">
+            {featuredAds.slice(0, 3).map((ad) => (
+              <div key={ad.id} className="home-ad-card" onClick={() => navigate('/properties')}>
+                <div className="home-ad-img-box">
+                  <img
+                    src={ad.images && ad.images.length > 0 ? ad.images[0] : 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=600&q=80'}
+                    alt={ad.title}
+                  />
+                  <span className="home-ad-tag">📢 FEATURED AD</span>
+                </div>
+                <div className="home-ad-body">
+                  <span className="home-ad-price">{ad.currency || 'PKR'} {ad.price ? ad.price.toLocaleString() : 'N/A'}</span>
+                  <h4 className="home-ad-title">{ad.title}</h4>
+                  <p className="home-ad-loc">📍 {ad.location}, {ad.city}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Share Credits Modal */}
       {showShareModal && (
@@ -360,6 +430,7 @@ const Home = () => {
         <div className="circle circle-1"></div>
         <div className="circle circle-2"></div>
       </div>
+      <AiChatbot />
     </div>
   );
 };

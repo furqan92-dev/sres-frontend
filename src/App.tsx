@@ -8,6 +8,10 @@ import GoogleCallback from './pages/GoogleCallback';
 import ChangePassword from './pages/ChangePassword';
 import Pricing from './pages/Pricing';
 import Checkout from './pages/Checkout';
+import AddProperty from './pages/AddProperty';
+import ExploreProperties from './pages/ExploreProperties';
+import AiEstimator from './pages/AiEstimator';
+import PrivateRoute from './components/PrivateRoute';
 
 function App() {
   return (
@@ -17,11 +21,18 @@ function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgetPassword />} />
-        <Route path="/home" element={<Home />} />
         <Route path="/auth/callback" element={<GoogleCallback />} />
-        <Route path="/change-password" element={<ChangePassword />} />
+
+        <Route element={<PrivateRoute />}>
+          <Route path="/home" element={<Home />} />
+          <Route path="/change-password" element={<ChangePassword />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/add-property" element={<AddProperty />} />
+          <Route path="/properties" element={<ExploreProperties />} />
+          <Route path="/ai-estimator" element={<AiEstimator />} />
+        </Route>
+
         <Route path="/pricing" element={<Pricing />} />
-        <Route path="/checkout" element={<Checkout />} />
       </Routes>
     </Router>
   );

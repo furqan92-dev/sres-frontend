@@ -16,6 +16,19 @@ const Pricing = () => {
   };
 
   const handleGetStarted = (plan: any) => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      sessionStorage.setItem('selectedPlan', JSON.stringify({
+        name: plan.name,
+        price: isYearly ? plan.yearlyPrice : plan.monthlyPrice,
+        billingCycle: isYearly ? 'yearly' : 'monthly',
+        description: plan.description,
+        features: plan.features
+      }));
+      navigate('/login');
+      return;
+    }
+
     // Remove the React icon element before converting to JSON to avoid circular structure errors
     const { icon, monthlyPrice, yearlyPrice, ...planRest } = plan;
     const planToStore = {
