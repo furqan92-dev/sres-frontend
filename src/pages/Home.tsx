@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Coins, Share2, X, Send, Users, Bell, Check, Sparkles } from 'lucide-react';
+import { Plus, Search, Coins, Share2, X, Send, Users, Bell, Check, Sparkles, ChevronDown } from 'lucide-react';
 import './Home.css';
 import sresLogo from '../assets/SRES-logo.png';
 import Snackbar from '@mui/material/Snackbar';
@@ -15,6 +15,47 @@ const Home = () => {
   const [shareAmounts, setShareAmounts] = useState({}); // {userId: amount}
   const [sharingUserId, setSharingUserId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Alerts Management states
+  const [showAlertsModal, setShowAlertsModal] = useState(false);
+  const [emailRecs, setEmailRecs] = useState(true);
+  const [emailFrequency, setEmailFrequency] = useState('Auto');
+  const [viewedProps, setViewedProps] = useState(true);
+  const [viewedFrequency, setViewedFrequency] = useState('Weekly');
+  const [emailDropdownOpen, setEmailDropdownOpen] = useState(false);
+  const [viewedDropdownOpen, setViewedDropdownOpen] = useState(false);
+
+  const updateAlertSettings = async (updates: any) => {
+    // Optimistic update — immediately reflect the change in UI
+    if ('emailRecs' in updates) setEmailRecs(updates.emailRecs);
+    if ('emailFrequency' in updates) setEmailFrequency(updates.emailFrequency);
+    if ('viewedProps' in updates) setViewedProps(updates.viewedProps);
+    if ('viewedFrequency' in updates) setViewedFrequency(updates.viewedFrequency);
+
+    // Save to backend
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await fetch('http://localhost:8000/api/v1/auth/me/alerts', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(updates)
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          showToastMessage('Alert settings updated', 'success');
+        }
+      }
+    } catch (err) {
+      console.error('Failed to save alerts to backend:', err);
+    }
+  };
 
   // Toast states
   const [showToast, setShowToast] = useState(false);
@@ -45,6 +86,11 @@ const Home = () => {
         if (data.success) {
           setUser(data.user);
           localStorage.setItem('user', JSON.stringify(data.user));
+          
+          if (data.user.emailRecs !== undefined) setEmailRecs(data.user.emailRecs);
+          if (data.user.emailFrequency !== undefined) setEmailFrequency(data.user.emailFrequency);
+          if (data.user.viewedProps !== undefined) setViewedProps(data.user.viewedProps);
+          if (data.user.viewedFrequency !== undefined) setViewedFrequency(data.user.viewedFrequency);
         }
       } else if (response.status === 401) {
         handleLogout();
@@ -54,8 +100,30 @@ const Home = () => {
     }
   };
 
+  // Track a property view for the logged-in user
+  const trackPropertyView = async (propertyId: number) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      await fetch(`http://localhost:8000/api/v1/properties/${propertyId}/view`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+    } catch (err) {
+      // Silent fail — view tracking is non-critical
+      console.error('View tracking failed:', err);
+    }
+  };
 
   const [featuredAds, setFeaturedAds] = useState<any[]>([]);
+  const [systemStats, setSystemStats] = useState({ propertiesSold: '1.2k+', agentsOnline: '500+', happyClients: '25k+' });
+
+  const formatStatNumber = (num: number) => {
+    if (num >= 1000) {
+      return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k+';
+    }
+    return num.toString();
+  };
 
   useEffect(() => {
     fetchUser();
@@ -65,6 +133,19 @@ const Home = () => {
         if (data.success && data.properties) {
           const featured = data.properties.filter((p: any) => p.isFeatured || p.boostScore >= 20);
           setFeaturedAds(featured.length > 0 ? featured : data.properties.slice(0, 3));
+        }
+      })
+      .catch(console.error);
+
+    fetch('http://localhost:8000/api/v1/properties/stats')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.stats) {
+          setSystemStats({
+            propertiesSold: formatStatNumber(data.stats.propertiesSold),
+            agentsOnline: formatStatNumber(data.stats.agentsOnline),
+            happyClients: formatStatNumber(data.stats.happyClients),
+          });
         }
       })
       .catch(console.error);
@@ -189,11 +270,25 @@ const Home = () => {
         </Alert>
       </Snackbar>
       <nav className="navbar">
-        <div className="nav-logo">
+        <div className="nav-inner">
+        <div
+          className="nav-logo"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/')}
+          onKeyDown={(e: any) => e.key === 'Enter' && navigate('/')}
+        >
           <img src={sresLogo} alt="SRES Logo" />
           <span>Smart Real Estate</span>
         </div>
+        <div className="nav-right">
+        <div className="nav-item-group">
+          <span className="pricing-link" onClick={() => navigate('/properties')}>Properties</span>
+          <span className="pricing-link" onClick={() => navigate('/ai-estimator')}>AI Estimator</span>
+          <span className="pricing-link" onClick={() => navigate('/pricing')}>Pricing</span>
+        </div>
         <div className="nav-actions">
+          {/* Credits balance */}
           <div className="credits-dropdown-container">
             <div className="credits-display">
               <Coins size={16} className="credits-icon" />
@@ -209,8 +304,6 @@ const Home = () => {
               <div className="progress-track">
                 <div className="progress-fill" style={{ width: `${user.totalCredits > 0 ? (user.credits / user.totalCredits) * 100 : 0}%` }}></div>
               </div>
-
-
 
               <div className="costs-section">
                 <span className="costs-title">Action Costs</span>
@@ -241,16 +334,31 @@ const Home = () => {
               </div>
             </div>
           </div>
-          <div className="nav-item-group">
-            <span className="pricing-link" onClick={() => navigate('/properties')}>Properties</span>
-            <span className="pricing-link" onClick={() => navigate('/ai-estimator')}>AI Estimator</span>
-            <span className="pricing-link" onClick={() => navigate('/pricing')}>Pricing</span>
+
+          {/* User account dropdown */}
+          <div className="user-menu-container">
+            <button type="button" className="user-menu-trigger">
+              <span className="user-email">{user.email}</span>
+              <ChevronDown size={16} />
+            </button>
+            <div className="account-dropdown-menu">
+              <button type="button" className="account-dropdown-item" onClick={() => navigate('/account')}>
+                My Account
+              </button>
+              <button type="button" className="account-dropdown-item" onClick={() => setShowAlertsModal(true)}>
+                Manage Alerts
+              </button>
+              <button type="button" className="account-dropdown-item logout-item" onClick={handleLogout}>
+                Logout
+              </button>
+            </div>
           </div>
-          <span className="user-email">{user.email}</span>
-          <button className="logout-btn" onClick={handleLogout}>Logout</button>
+        </div>
+        </div>  {/* end nav-right */}
         </div>
       </nav>
 
+      <div className="page-inner">
       <main className="hero-section">
         <div className="hero-content">
           <h1 className="hero-title">Welcome to the Future of Real Estate</h1>
@@ -294,15 +402,15 @@ const Home = () => {
 
         <div className="stats-grid">
           <div className="stat-card">
-            <span className="stat-value">1.2k+</span>
+            <span className="stat-value">{systemStats.propertiesSold}</span>
             <span className="stat-label">Properties Sold</span>
           </div>
           <div className="stat-card">
-            <span className="stat-value">500+</span>
+            <span className="stat-value">{systemStats.agentsOnline}</span>
             <span className="stat-label">Agents Online</span>
           </div>
           <div className="stat-card">
-            <span className="stat-value">25k+</span>
+            <span className="stat-value">{systemStats.happyClients}</span>
             <span className="stat-label">Happy Clients</span>
           </div>
         </div>
@@ -323,7 +431,14 @@ const Home = () => {
 
           <div className="home-ads-grid">
             {featuredAds.slice(0, 3).map((ad) => (
-              <div key={ad.id} className="home-ad-card" onClick={() => navigate('/properties')}>
+              <div
+                key={ad.id}
+                className="home-ad-card"
+                onClick={() => {
+                  trackPropertyView(ad.id);
+                  navigate('/properties');
+                }}
+              >
                 <div className="home-ad-img-box">
                   <img
                     src={ad.images && ad.images.length > 0 ? ad.images[0] : 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=600&q=80'}
@@ -426,6 +541,126 @@ const Home = () => {
         </div>
       )}
 
+      {/* Alerts Management Modal */}
+      {showAlertsModal && (
+        <div className="modal-overlay alert-modal-overlay">
+          <div className="share-modal-wrapper alert-modal-wrapper">
+            <button className="share-modal-close" onClick={() => setShowAlertsModal(false)}>×</button>
+            <div className="share-modal alert-modal">
+              <div className="modal-header alert-modal-header">
+                <div className="header-title">
+                  <h2>Alerts Management</h2>
+                </div>
+              </div>
+              <div className="alert-modal-subtitle">
+                Get new updates based on your saved or recent searches
+              </div>
+              
+              <div className="alert-modal-body">
+                {/* Card 1: Email Recommendations */}
+                <div className="alert-card">
+                  <div className="alert-card-header">
+                    <span className="alert-card-title">Email recommendations</span>
+                    <div className="alert-card-toggle-group">
+                      <span className={`alert-status-text ${emailRecs ? 'active' : 'inactive'}`}>
+                        {emailRecs ? 'Active' : 'Inactive'}
+                      </span>
+                      <label className="alert-toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={emailRecs}
+                          onChange={() => updateAlertSettings({ emailRecs: !emailRecs })}
+                        />
+                        <span className="alert-toggle-slider"></span>
+                      </label>
+                    </div>
+                  </div>
+                  {emailRecs && (
+                    <div className="alert-card-select-wrap">
+                      <div className="custom-select-container">
+                        <div
+                          className="custom-select-trigger"
+                          onClick={() => setEmailDropdownOpen(!emailDropdownOpen)}
+                        >
+                          <span>{emailFrequency}</span>
+                          <span className={`custom-select-arrow ${emailDropdownOpen ? 'open' : ''}`}>▼</span>
+                        </div>
+                        {emailDropdownOpen && (
+                          <div className="custom-select-options">
+                            {["Auto", "Twice a day", "Daily", "Every two days", "Every three days", "Weekly"].map((opt) => (
+                              <div
+                                key={opt}
+                                className={`custom-select-option ${emailFrequency === opt ? 'selected' : ''}`}
+                                onClick={() => {
+                                  updateAlertSettings({ emailFrequency: opt });
+                                  setEmailDropdownOpen(false);
+                                }}
+                              >
+                                {opt}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Card 2: Recently Viewed Properties */}
+                <div className="alert-card">
+                  <div className="alert-card-header">
+                    <span className="alert-card-title">Recently viewed properties</span>
+                    <div className="alert-card-toggle-group">
+                      <span className={`alert-status-text ${viewedProps ? 'active' : 'inactive'}`}>
+                        {viewedProps ? 'Active' : 'Inactive'}
+                      </span>
+                      <label className="alert-toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={viewedProps}
+                          onChange={() => updateAlertSettings({ viewedProps: !viewedProps })}
+                        />
+                        <span className="alert-toggle-slider"></span>
+                      </label>
+                    </div>
+                  </div>
+                  {viewedProps && (
+                    <div className="alert-card-select-wrap">
+                      <div className="custom-select-container">
+                        <div
+                          className="custom-select-trigger"
+                          onClick={() => setViewedDropdownOpen(!viewedDropdownOpen)}
+                        >
+                          <span>{viewedFrequency}</span>
+                          <span className={`custom-select-arrow ${viewedDropdownOpen ? 'open' : ''}`}>▼</span>
+                        </div>
+                        {viewedDropdownOpen && (
+                          <div className="custom-select-options">
+                            {["Daily", "Every two days", "Weekly"].map((opt) => (
+                              <div
+                                key={opt}
+                                className={`custom-select-option ${viewedFrequency === opt ? 'selected' : ''}`}
+                                onClick={() => {
+                                  updateAlertSettings({ viewedFrequency: opt });
+                                  setViewedDropdownOpen(false);
+                                }}
+                              >
+                                {opt}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      </div>
       <div className="bg-circles">
         <div className="circle circle-1"></div>
         <div className="circle circle-2"></div>

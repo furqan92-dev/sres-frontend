@@ -740,6 +740,104 @@
   box-shadow: 0 6px 14px rgba(80, 182, 120, 0.25);
 }
 
+/* New AI estimate & Ask AI buttons */
+.ep-ai-estimate-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  background: #0f172a !important;
+  color: white !important;
+  border: none !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ep-ai-estimate-btn:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16) !important;
+}
+
+.ep-ask-ai-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  background: white !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ep-ask-ai-btn:hover {
+  background: #f8fafc !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Inline estimate block shown under card footer */
+.ep-card-estimate {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e6eef3;
+  display: inline-block;
+}
+
+.ep-estimate-value {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ep-estimate-error {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ef4444;
+}
+
+.ep-card-ai-summary {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #f8fbff;
+  border: 1px solid #dbeafe;
+}
+
+.ep-card-ai-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ep-card-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 10px;
+  background: #eef2ff;
+  color: #1e3a8a;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ep-card-ai-advice {
+  margin: 0;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 /* ── MODAL OVERLAY ── */
 .ep-modal-overlay {
   position: fixed;

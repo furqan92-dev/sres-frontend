@@ -11,6 +11,7 @@ import Checkout from './pages/Checkout';
 import AddProperty from './pages/AddProperty';
 import ExploreProperties from './pages/ExploreProperties';
 import AiEstimator from './pages/AiEstimator';
+import Account from './pages/Account';
 import PrivateRoute from './components/PrivateRoute';
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
 
         <Route element={<PrivateRoute />}>
           <Route path="/home" element={<Home />} />
+          <Route path="/account" element={<Account />} />
           <Route path="/change-password" element={<ChangePassword />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/add-property" element={<AddProperty />} />

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Search, MapPin, Bed, Bath, ArrowLeft,
   Tag, Building2, Trees, Home, Phone, Info,
-  Brain, TrendingUp, Lightbulb, Scale, CheckCircle2, Zap, Trophy, X, Sparkles
+  Brain, TrendingUp, Lightbulb, Scale, CheckCircle2, Zap, Trophy, X, Sparkles, HelpCircle
 } from 'lucide-react';
 import sresLogo from '../assets/SRES-logo.png';
 import './ExploreProperties.css';
@@ -48,6 +48,12 @@ const ExploreProperties = () => {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<any>(null);
   const [analyzedProperty, setAnalyzedProperty] = useState<Property | null>(null);
+
+  // Per-card AI price estimates and analysis
+  const [propertyEstimates, setPropertyEstimates] = useState<Record<number, any>>({});
+  const [propertyAnalyses, setPropertyAnalyses] = useState<Record<number, any>>({});
+  const [estimatingIds, setEstimatingIds] = useState<number[]>([]);
+  const [activeInfoCard, setActiveInfoCard] = useState<number | null>(null);
 
   // AI Property Comparison state
   const [selectedForCompare, setSelectedForCompare] = useState<Property[]>([]);
@@ -188,6 +194,17 @@ const ExploreProperties = () => {
         setUser(updatedUser);
         localStorage.setItem('user', JSON.stringify(updatedUser));
       }
+      
+      // Track Analytics Event silently
+      fetch(`http://localhost:8000/api/v1/properties/${property.id}/analytics`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ eventType: 'CALL' })
+      }).catch(err => console.error('Failed to track call analytics:', err));
+
       setBoostToast(`📞 Number revealed! 1 credit used.`);
       setTimeout(() => setBoostToast(''), 2500);
       window.open(`tel:${property.mobile}`);
@@ -231,6 +248,65 @@ const ExploreProperties = () => {
       setAnalysisResult({ error: 'Failed to connect to AI engine.' });
     } finally {
       setAnalysisLoading(false);
+    }
+  };
+
+  const handleCardEstimate = async (property: Property) => {
+    if (estimatingIds.includes(property.id)) return;
+    setEstimatingIds(prev => [...prev, property.id]);
+    setActiveInfoCard(property.id);
+
+    try {
+      const [estimateRes, analysisRes] = await Promise.all([
+        fetch('http://localhost:8000/api/v1/ai/estimate-price', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            city: property.city,
+            location: property.location,
+            propertyType: property.propertyType,
+            areaSize: property.areaSize,
+            areaUnit: property.areaUnit,
+            bedrooms: property.bedrooms || null,
+            purpose: property.purpose,
+          }),
+        }),
+        fetch('http://localhost:8000/api/v1/ai/analyze-investment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            price: property.price,
+            propertyType: property.propertyType,
+            city: property.city,
+            location: property.location,
+            areaSize: property.areaSize,
+            areaUnit: property.areaUnit,
+            purpose: property.purpose,
+          }),
+        }),
+      ]);
+
+      const estimateData = await estimateRes.json();
+      const analysisData = await analysisRes.json();
+      console.log('AI estimate response for', property.id, estimateData);
+      console.log('AI analysis response for', property.id, analysisData);
+
+      if (estimateData.success) {
+        setPropertyEstimates(prev => ({ ...prev, [property.id]: estimateData.estimation }));
+      } else {
+        setPropertyEstimates(prev => ({ ...prev, [property.id]: { error: estimateData.message || 'Estimate failed' } }));
+      }
+
+      if (analysisData.success) {
+        setPropertyAnalyses(prev => ({ ...prev, [property.id]: analysisData.analysis }));
+      } else {
+        setPropertyAnalyses(prev => ({ ...prev, [property.id]: { error: analysisData.message || 'Analysis failed' } }));
+      }
+    } catch (err) {
+      setPropertyEstimates(prev => ({ ...prev, [property.id]: { error: 'Connection error' } }));
+      setPropertyAnalyses(prev => ({ ...prev, [property.id]: { error: 'Connection error' } }));
+    } finally {
+      setEstimatingIds(prev => prev.filter(id => id !== property.id));
     }
   };
 
@@ -570,14 +646,66 @@ const ExploreProperties = () => {
                           <><Phone size={13} /> Call (1 credit)</>
                         )}
                       </button>
-                      <button 
-                        type="button" 
-                        className="ep-ai-analysis-btn"
-                        onClick={() => handleOpenAnalysis(property)}
-                      >
-                        <Sparkles size={13} /> AI Analysis
-                      </button>
+                        <button 
+                          type="button" 
+                          className="ep-ai-analysis-btn"
+                          onClick={() => handleOpenAnalysis(property)}
+                        >
+                          <Sparkles size={13} /> AI Analysis
+                        </button>
+
+                        <button
+                          type="button"
+                          className="ep-ai-estimate-btn"
+                          onClick={() => handleCardEstimate(property)}
+                          disabled={estimatingIds.includes(property.id)}
+                        >
+                          {estimatingIds.includes(property.id) ? 'Estimating...' : <><Zap size={13} /> AI Estimate</>}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="ep-ask-ai-btn"
+                          onClick={() => window.dispatchEvent(new CustomEvent('sres-open-ai', { detail: { property } }))}
+                        >
+                          <HelpCircle size={13} /> Ask AI
+                        </button>
                     </div>
+
+                      {/* AI Estimate + Analysis Summary */}
+                      {(propertyEstimates[property.id] || propertyAnalyses[property.id]) && (
+                        <div className="ep-card-ai-summary">
+                          {propertyEstimates[property.id] && (
+                            propertyEstimates[property.id].error ? (
+                              <p className="ep-estimate-error">{propertyEstimates[property.id].error}</p>
+                            ) : (
+                              <div className="ep-card-ai-summary-row">
+                                <span className="ep-card-ai-badge">Estimate: {propertyEstimates[property.id].estimatedPriceFormatted || (propertyEstimates[property.id].rangeLowFormatted && propertyEstimates[property.id].rangeHighFormatted ? `${propertyEstimates[property.id].rangeLowFormatted} - ${propertyEstimates[property.id].rangeHighFormatted}` : (propertyEstimates[property.id].range || propertyEstimates[property.id].estimatedRange || 'Estimate unavailable'))}</span>
+                                {propertyEstimates[property.id].confidence && (
+                                  <span className="ep-card-ai-badge">Confidence: {propertyEstimates[property.id].confidence} ({propertyEstimates[property.id].confidencePct}%)</span>
+                                )}
+                              </div>
+                            )
+                          )}
+
+                          {propertyAnalyses[property.id] && (
+                            propertyAnalyses[property.id].error ? (
+                              <p className="ep-estimate-error">{propertyAnalyses[property.id].error}</p>
+                            ) : (
+                              <>
+                                <div className="ep-card-ai-summary-row">
+                                  <span className="ep-card-ai-badge">Grade: {propertyAnalyses[property.id].investmentGrade}</span>
+                                  <span className="ep-card-ai-badge">Score: {propertyAnalyses[property.id].rentabilityScore} / 10</span>
+                                  {propertyAnalyses[property.id].estimatedRent3Yr && (
+                                    <span className="ep-card-ai-badge">Rent 3yr: {propertyAnalyses[property.id].estimatedRent3Yr}</span>
+                                  )}
+                                </div>
+                                <p className="ep-card-ai-advice">{propertyAnalyses[property.id].smartAdvice?.[0] || propertyAnalyses[property.id].disclaimer}</p>
+                              </>
+                            )
+                          )}
+                        </div>
+                      )}
 
                     {/* Boost & Ad Row */}
                     <div className="ep-boost-row">

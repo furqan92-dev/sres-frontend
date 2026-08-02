@@ -38,6 +38,25 @@ export const AiChatbot = () => {
     }
   }, [messages, isOpen]);
 
+  // Listen for external requests to open the chatbot with a property context
+  useEffect(() => {
+    const handler = (e: any) => {
+      const prop = e?.detail?.property;
+      if (!prop) return;
+      setIsOpen(true);
+
+      const summary = `Please analyze this property:\nTitle: ${prop.title}\nLocation: ${prop.location}, ${prop.city}\nPrice: ${prop.price} ${prop.currency}\nType: ${prop.propertyType}\nSize: ${prop.areaSize} ${prop.areaUnit}\nAmenities: ${prop.amenities && prop.amenities.length ? prop.amenities.join(', ') : 'N/A'}\nProvide investment advice, fair price estimate and short selling points.`;
+
+      // Delay slightly so UI opens before sending
+      setTimeout(() => {
+        handleSend(summary);
+      }, 300);
+    };
+
+    window.addEventListener('sres-open-ai', handler as EventListener);
+    return () => window.removeEventListener('sres-open-ai', handler as EventListener);
+  }, []);
+
   const handleSend = async (textToSend: string) => {
     const text = textToSend.trim();
     if (!text) return;
